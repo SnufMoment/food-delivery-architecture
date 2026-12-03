@@ -1,0 +1,42 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Restaurant {
+  id             String         @id @default(uuid())
+  name           String
+  address        String
+  minOrderAmount Decimal        @db.Decimal(10, 2)
+  createdAt      DateTime       @default(now())
+  zones          DeliveryZone[]
+  categories     MenuCategory[]
+}
+model DeliveryZone {
+  id           String     @id @default(uuid())
+  restaurantId String
+  areaName     String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
+  @@unique([restaurantId, areaName])
+}
+model MenuCategory {
+  id           String     @id @default(uuid())
+  restaurantId String
+  title        String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
+  dishes       Dish[]
+}
+model Dish {
+  id          String       @id @default(uuid())
+  categoryId  String
+  name        String
+  description String?
+  composition String?
+  price       Decimal      @db.Decimal(10, 2)
+  isAvailable Boolean      @default(true)
+  category    MenuCategory @relation(fields: [categoryId], references: [id])
+}

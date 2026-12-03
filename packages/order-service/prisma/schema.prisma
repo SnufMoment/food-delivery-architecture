@@ -1,0 +1,70 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OrderStatus {
+  NEW
+  CONFIRMED
+  PREPARING
+  READY
+  IN_DELIVERY
+  DELIVERED
+  CANCELLED
+}
+enum PaymentMethod {
+  CASH
+  CARD_ONLINE
+}
+enum PaymentStatus {
+  PENDING
+  PAID
+  CANCELLED
+}
+
+model Order {
+  id            String               @id @default(uuid())
+  clientId      String
+  restaurantId  String
+  area          String
+  address       String
+  comment       String?
+  paymentMethod PaymentMethod
+  status        OrderStatus          @default(NEW)
+  total         Decimal              @db.Decimal(10, 2)
+  courierId     String?
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+  items         OrderItem[]
+  payment       Payment?
+  statusHistory OrderStatusHistory[]
+}
+model OrderItem {
+  id            String  @id @default(uuid())
+  orderId       String
+  dishId        String
+  dishName      String
+  priceSnapshot Decimal @db.Decimal(10, 2)
+  qty           Int
+  order         Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+model Payment {
+  id      String        @id @default(uuid())
+  orderId String        @unique
+  method  PaymentMethod
+  amount  Decimal       @db.Decimal(10, 2)
+  status  PaymentStatus @default(PENDING)
+  order   Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+model OrderStatusHistory {
+  id        String      @id @default(uuid())
+  orderId   String
+  status    OrderStatus
+  changedBy String
+  changedAt DateTime    @default(now())
+  order     Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}

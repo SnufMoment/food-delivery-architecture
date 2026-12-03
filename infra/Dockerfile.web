@@ -1,0 +1,20 @@
+FROM node:20-slim AS build
+WORKDIR /repo
+COPY packages/shared/package.json packages/shared/
+COPY packages/web/package.json packages/web/
+RUN cd packages/shared && npm install --no-audit --no-fund \
+ && cd ../web && npm install --no-audit --no-fund
+COPY packages/shared packages/shared
+COPY packages/web packages/web
+# ИЗМЕНЕННАЯ СТРОКА: используем npm run build вместо npx tsc
+RUN cd packages/shared && npm run build \
+ && cd ../web && npm run build
+
+FROM node:20-slim
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=build /repo/packages/web/node_modules ./node_modules
+COPY --from=build /repo/packages/web/dist ./dist
+COPY --from=build /repo/packages/web/public ./public
+EXPOSE 8081
+CMD ["node", "dist/server.js"]

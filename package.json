@@ -1,0 +1,7 @@
+{
+  "name": "food-delivery-architecture",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ]
+}

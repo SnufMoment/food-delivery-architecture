@@ -1,0 +1,57 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app_secret
+    ports: ["5433:5432"]          # для DBeaver
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  auth:
+    build: { context: ., dockerfile: infra/Dockerfile.service, args: { PKG: auth-service, PORT: 3001 } }
+    environment:
+      DATABASE_URL: postgresql://app:app_secret@db:5432/auth_db
+      JWT_SECRET: dev-secret
+      MENU_URL: http://menu:3002
+    depends_on:
+      db: { condition: service_healthy }
+
+  menu:
+    build: { context: ., dockerfile: infra/Dockerfile.service, args: { PKG: menu-service, PORT: 3002 } }
+    environment:
+      DATABASE_URL: postgresql://app:app_secret@db:5432/menu_db
+    depends_on:
+      db: { condition: service_healthy }
+
+  order:
+    build: { context: ., dockerfile: infra/Dockerfile.service, args: { PKG: order-service, PORT: 3003 } }
+    environment:
+      DATABASE_URL: postgresql://app:app_secret@db:5432/order_db
+      MENU_URL: http://menu:3002
+    depends_on:
+      db: { condition: service_healthy }
+
+  gateway:
+    build: { context: ., dockerfile: infra/Dockerfile.gateway }
+    ports: ["8080:8080"]
+    environment:
+      JWT_SECRET: dev-secret
+      AUTH_URL: http://auth:3001
+      MENU_URL: http://menu:3002
+      ORDER_URL: http://order:3003
+    depends_on: [auth, menu, order]
+
+  web:
+    build: { context: ., dockerfile: infra/Dockerfile.web }
+    ports: ["8081:8081"]
+    depends_on: [gateway]
+
+volumes:
+  pgdata:

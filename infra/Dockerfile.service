@@ -1,0 +1,24 @@
+FROM node:20-slim AS build
+RUN apt-get update -y && apt-get install -y openssl
+ARG PKG
+WORKDIR /repo
+COPY packages/shared/package.json packages/shared/
+COPY packages/${PKG}/package.json packages/${PKG}/
+RUN cd packages/shared && npm install --no-audit --no-fund \
+ && cd ../${PKG} && npm install --no-audit --no-fund
+COPY packages/shared packages/shared
+COPY packages/${PKG} packages/${PKG}
+RUN cd packages/shared && npm run build \
+ && cd ../${PKG} && npm run build
+
+FROM node:20-slim
+RUN apt-get update -y && apt-get install -y openssl
+ARG PKG
+ARG PORT
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=build /repo/packages/${PKG}/node_modules ./node_modules
+COPY --from=build /repo/packages/${PKG}/dist ./dist
+COPY packages/${PKG}/prisma ./prisma
+EXPOSE ${PORT}
+CMD ["sh", "-c", "npx prisma generate && npx prisma db push && node dist/index.js"]
